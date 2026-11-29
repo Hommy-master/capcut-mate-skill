@@ -125,7 +125,9 @@
 ## 图像生成（独立网关）
 
 Base URL `https://api.jcaigc.cn/v1`，鉴权 `Authorization: Bearer <apiKey>`，按张计费。
-默认模型 `doubao-seedream-5-0-flash`（0.12 元/张），用户未指定时用它。
+默认模型 `doubao-seedream-5-0-flash`（0.12 元/张），用户未指定时用它；网关要求显式传 `model`。
+JSON 文生图/参考图生图用 `POST /v1/images/generations`，OpenAI SDK 兼容的 multipart 图生图用
+`POST /v1/images/edits`（`image` 文件）。
 
 ```json
 // POST /v1/images/generations
@@ -137,8 +139,11 @@ Base URL `https://api.jcaigc.cn/v1`，鉴权 `Authorization: Bearer <apiKey>`，
 }
 ```
 
-响应同步返回 `data[].url`，可直接作为 `add_images` 的 `image_url`。Gemini 两条支持
-`image_urls` 参考图与 `aspect_ratio`，每次只生成 1 张，URL 默认 7 天有效。
+响应同步返回 `data[].url`（或 `response_format: "b64_json"` 时的 `data[].b64_json`），
+可直接作为 `add_images` 的 `image_url`。参考图已对豆包（≤10 张）、千问/万相 Pro（≤4 张）、
+Gemini（≤14 张）开放，`wan2.7-image` 不支持；单次张数上限千问 6、万相/豆包 4、Gemini 1。
+Gemini 的 `aspect_ratio` 仅对 Gemini 两条生效，结果 URL 默认 7 天有效，长期保存用 `b64_json`。
+只传参考文档列出的参数，未知字段会返回 `400 unsupported_parameter`。
 
 ## 视频生成（独立网关）
 

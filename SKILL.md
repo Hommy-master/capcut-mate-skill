@@ -4,7 +4,7 @@ description: 当用户希望创建或编辑剪映草稿，编排图片、视频�
 description_zh: 当用户希望创建或编辑剪映草稿，编排图片、视频、字幕、音频、贴纸、特效、滤镜、蒙版、美颜、美型、美妆、美体或关键帧，用 AI 生成配图/封面、视频片段、配音、音乐或数字人视频，生成口播文案/短视频脚本，上传本地素材到对象存储，把音频转成文案/SRT 字幕或对齐字幕时间线，做声音复刻，剪辑完成后默认下载剪映草稿到本机剪映草稿箱（含素材本地化与激活剪映发现），或需要异步导出成片时使用。本技能完全开源免费，基于开源项目 CapCut Mate 构建。触发词：剪映、剪映草稿、剪映小助手、CapCut Mate、create_draft、upload_file、gen_video、文生图、AI生图、图片生成、生成配图、生成封面、文生视频、图生视频、AI生成视频、生成视频片段、数字人、对口型、图片说话、口播视频、文案、口播文案、短视频脚本、AI写文案、音乐生成、AI作曲、生成BGM、生成背景音乐、语音合成、TTS、配音、声音复刻、音色、语音识别、ASR、语音转字幕、字幕对齐、下载剪映草稿、剪映草稿下载、草稿安装、草稿箱、上传素材、美颜、自动生成剪映视频、批量做视频、开源免费。
 description_en: "An open-source, free CapCut/Jianying draft automation assistant built on the CapCut Mate open-source project — write video scripts and voiceover copy with an LLM, generate images, short video clips, voiceovers, music and digital-human talking videos with AI models via the gateway, clone voices, upload local media, arrange images, videos, captions, audio, stickers, effects, filters, masks, beauty (face/shape/makeup/body) and keyframes, transcribe audio to text/SRT or align captions via the separate ASR services, export the final video asynchronously, and download/install editable drafts into the local Jianying draft folder, including remote-media localization and draft discovery activation. Repository: https://github.com/Hommy-master/capcut-mate"
 slug: jianchuang-jianying-assistant
-version: 2.16.0
+version: 2.17.0
 displayName: 开源剪映小助手（简创AIGC）
 display_name: 开源剪映小助手（简创AIGC）
 display_name_en: Jianying Assistant (JCAIGC)
@@ -88,11 +88,15 @@ disable: false
     `/openapi/autosubrt/v1/`，按音频时长 0.00022 元/秒计费，需要 `apiKey`。
     需要 SRT 字幕、逐字时间线或文本对齐时用它；普通「音频转文字」走规则 13 的语音网关
     （默认 `volc.bigasr.auc_turbo`）。不要把 ASR 接口拼到剪映小助手的基地址上。
-11. **图像生成是独立网关**：基地址 `https://api.jcaigc.cn/v1`，`POST /v1/images/generations`，
+11. **图像生成是独立网关**：基地址 `https://api.jcaigc.cn/v1`，JSON 走
+    `POST /v1/images/generations`，OpenAI SDK 兼容的 multipart 图生图走 `POST /v1/images/edits`；
     鉴权用 `Authorization: Bearer <apiKey>`，**按张计费**。
-    **默认模型是 `doubao-seedream-5-0-flash`（0.12 元/张）**；用户未指定时用它，调用前必须告知
-    模型、单价、张数与预计费用，并说明可以换其它模型。出图同步返回图片 URL，不需要轮询；
-    Gemini 结果 URL 默认 7 天有效。
+    **默认模型是 `doubao-seedream-5-0-flash`（0.12 元/张）**；网关要求显式传 `model`，技能脚本未指定时
+    自动补默认。用户未指定时用它，调用前必须告知模型、单价、张数与预计费用，并说明可以换其它模型。
+    出图同步返回图片 URL（也可用 `response_format: "b64_json"`），不需要轮询；Gemini 结果 URL 默认 7 天有效。
+    参考图不再只限 Gemini：豆包两条最多 10 张，千问两条与 `wan2.7-image-pro` 最多 4 张，Gemini 两条 14 张，
+    `wan2.7-image` 不支持；单次张数上限千问 6、万相/豆包 4、Gemini 1，超出返回 400。
+    只传参考文档列出的参数；网关会拒绝未知字段（400 `unsupported_parameter`）。
 12. **视频生成是独立网关**：基地址 `https://api.jcaigc.cn/v1`，`POST /v1/video/generations` 提交，
     `GET /v1/video/generations/{task_id}` 轮询；鉴权用 `Authorization: Bearer <apiKey>`。
     **默认 `doubao-seedance-2.0` + `480P`（0.45 元/秒）**；用户未指定时用它，调用前必须告知
@@ -230,28 +234,29 @@ disable: false
 
 | 接口 | 说明 | 参考 |
 |---|---|---|
-| `POST /v1/images/generations` | 文生图 / Gemini 参考图改图，同步返回图片 URL | [generate-image.md](references/generate-image.md) |
+| `POST /v1/images/generations` | 文生图 / 参考图生图（JSON），同步返回图片 URL 或 `b64_json` | [generate-image.md](references/generate-image.md) |
+| `POST /v1/images/edits` | 图生图（multipart，OpenAI SDK 兼容），与 generations 同一套处理 | [generate-image.md](references/generate-image.md) |
 | `GET /v1/models` | 查询当前账号可用的模型清单（含图像模型） | [generate-image.md](references/generate-image.md) |
 
-**默认模型：`doubao-seedream-5-0-flash`（0.12 元/张，最便宜）**。用户未指定时用它；
-调用前必须告诉用户默认模型、单价、`n` 张预计费用，并说明可以换其它模型。
+**默认模型：`doubao-seedream-5-0-flash`（0.12 元/张，最便宜）**。网关要求显式传 `model`，
+技能脚本未指定时补默认。调用前必须告诉用户默认模型、单价、`n` 张预计费用，并说明可以换其它模型。
 
 **按草稿画布选比例**：1080×1920 → 优先 9:16（非 Gemini 用 `size: "1080x1920"`；
-Gemini 用 `aspect_ratio: "9:16"`）；1920×1080 → 优先 16:9（`size: "1920x1080"` /
-`aspect_ratio: "16:9"`）。用户指定尺寸/比例时以用户为准。
+Gemini 用 `aspect_ratio: "9:16"`，也可 `size: "1K"/"2K"/"4K"`）；1920×1080 → 优先 16:9
+（`size: "1920x1080"` / `aspect_ratio: "16:9"`）。其它模型会忽略 `aspect_ratio`。用户指定尺寸/比例时以用户为准。
 
-| 模型 | 单价 | 说明 |
-|---|---|---|
-| `doubao-seedream-5-0-flash` | **0.12 元/张** | **默认**，快、便宜，适合批量 |
-| `qwen-image-3.0` | 0.2 元/张 | 千问标准版 |
-| `wan2.7-image-pro` | 0.2 元/张 | 万相 Pro（比标准版便宜） |
-| `doubao-seedream-5-0-pro` | 0.3 元/张 | 豆包旗舰，质量优先 |
-| `qwen-image-3.0-pro` | 0.5 元/张 | 千问旗舰，质量最高 |
-| `wan2.7-image` | 0.5 元/张 | 万相标准版 |
-| `gemini-3.1-flash-lite-image` | 0.252 / 0.302 / 0.363 元/张 | 1K / 2K / 4K |
-| `gemini-3.1-flash-image` | 0.5 / 0.75 / 1.12 元/张 | 1K / 2K / 4K，支持参考图改图 |
+| 模型 | 单价 | 单次 `n` | 参考图 | 说明 |
+|---|---|---|---|---|
+| `doubao-seedream-5-0-flash` | **0.12 元/张** | 4 | 10 | **默认**，快、便宜，适合批量 |
+| `qwen-image-3.0` | 0.2 元/张 | 6 | 4 | 千问标准版 |
+| `wan2.7-image-pro` | 0.2 元/张 | 4 | 4 | 万相 Pro（比标准版便宜） |
+| `doubao-seedream-5-0-pro` | 0.3 元/张 | 4 | 10 | 豆包旗舰，质量优先 |
+| `qwen-image-3.0-pro` | 0.5 元/张 | 6 | 4 | 千问旗舰，质量最高 |
+| `wan2.7-image` | 0.5 元/张 | 4 | 不支持 | 万相标准版 |
+| `gemini-3.1-flash-lite-image` | 0.252 / 0.302 / 0.363 元/张 | 1 | 14 | 1K / 2K / 4K |
+| `gemini-3.1-flash-image` | 0.5 / 0.75 / 1.12 元/张 | 1 | 14 | 1K / 2K / 4K |
 
-`n` 张按 `单价 × n` 计费；Gemini 每条每次只生成 1 张。参数与完整说明见参考文件。
+`n` 张按 `单价 × n` 计费；超出上表的张数或参考图上限会返回 400。参数与完整说明见参考文件。
 
 ### 视频生成（独立网关）
 
@@ -469,9 +474,11 @@ ASR `volc.bigasr.auc_turbo`（0.00022 元/秒）；TTS `seed-tts-2.0` + `zh_fema
   （0.12 元/张）。用户没有指定模型时不要擅自换成更贵的模型；调用前必须告知默认模型、单价、
   `n` 与预计费用，并说明可以换其它模型。用户指定时按用户选择执行。
 - 模型选择建议：默认 `doubao-seedream-5-0-flash`；质量优先用 `qwen-image-3.0-pro`（0.5 元/张）
-  或 `gemini-3.1-flash-image`；需要改图/参考图用 Gemini 两条（最多 14 张参考图）。
+  或 `gemini-3.1-flash-image`；需要改图/参考图时，豆包两条（最多 10 张，0.12/0.3 元/张）最划算，
+  千问两条与 `wan2.7-image-pro` 最多 4 张，Gemini 两条最多 14 张但每次只能生成 1 张。
   注意 `wan2.7-image-pro` 反而比 `wan2.7-image` 便宜（0.2 vs 0.5 元/张）。
-- 图像生成**按张计费**，`n` 张就是 `单价 × n`；Gemini 两条每次只能生成 1 张，按 1K/2K/4K 档位计价。
+- 图像生成**按张计费**，`n` 张就是 `单价 × n`；单次上限千问 6、万相/豆包 4、Gemini 1，
+  超出会返回 400，需拆成多次请求。Gemini 按 1K/2K/4K 档位计价。
   调用前先向用户说明计费标准并确认预算与 `n`。
 - 需要视频片段且用户没有现成素材时，用视频生成网关，**默认 `doubao-seedance-2.0` + `480P`**
   （0.45 元/秒）。用户没有指定模型/分辨率时不要擅自改用更贵的档位；调用前必须告知模型、
@@ -612,6 +619,10 @@ node scripts/generate-video.mjs --api-key <uuid> --image-url '<首帧图>' --pro
 
 ```bash
 node scripts/generate-image.mjs --api-key <uuid> --data '{"model":"doubao-seedream-5-0-flash","prompt":"窗台上的橘猫","size":"1080x1920","n":1}'
+node scripts/generate-image.mjs --api-key <uuid> --prompt '窗台上的橘猫' --size 1080x1920 --output ./images
+node scripts/generate-image.mjs --api-key <uuid> --prompt '改成海边日落' --image https://example.com/photo.jpg
+node scripts/generate-image.mjs --api-key <uuid> --edits --image-file ./photo.jpg --prompt '改成海边日落'
+node scripts/generate-image.mjs --api-key <uuid> --model gemini-3.1-flash-image --prompt '改成海边日落' --aspect-ratio 9:16 --response-format b64_json --output ./images
 node scripts/generate-image.mjs --api-key <uuid> --data-file image.json --output ./images
 node scripts/generate-image.mjs --api-key <uuid> --models
 ```
