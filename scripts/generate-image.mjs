@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { basename, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /**
@@ -9,7 +9,8 @@ import { pathToFileURL } from "node:url";
  *
  * 独立网关：https://api.jcaigc.cn/v1
  * 鉴权：Authorization: Bearer <apiKey>（也接受 x-api-key）
- * 文生图：POST /images/generations，同步返回图片 URL。
+ * 文生图 / 参考图生图：POST /images/generations，同步返回图片 URL 或 b64_json。
+ * 图生图（multipart）：POST /images/edits，兼容 OpenAI SDK 的文件上传。
  *
  * 默认模型：doubao-seedream-5-0-flash（0.12 元/张）。
  * 按张计费，调用前请确认 apiKey 与预算。
@@ -36,6 +37,27 @@ const IMAGE_PRICES = {
   },
 };
 
+/** 各模型的物理上限；超出时网关返回 400，脚本提前校验。 */
+const MODEL_LIMITS = {
+  "qwen-image-3.0-pro": { maxN: 6, maxImages: 4 },
+  "qwen-image-3.0": { maxN: 6, maxImages: 4 },
+  "wan2.7-image": { maxN: 4, maxImages: 0 },
+  "wan2.7-image-pro": { maxN: 4, maxImages: 4 },
+  "doubao-seedream-5-0-pro": { maxN: 4, maxImages: 10 },
+  "doubao-seedream-5-0-flash": { maxN: 4, maxImages: 10 },
+  "gemini-3.1-flash-image": { maxN: 1, maxImages: 14 },
+  "gemini-3.1-flash-lite-image": { maxN: 1, maxImages: 14 },
+};
+
+const MIME_BY_EXT = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".bmp": "image/bmp",
+};
+
 /** 实际基地址。 */
 export const BASE_URL = DEFAULT_BASE_URL;
 
@@ -45,6 +67,8 @@ function usage() {
     "",
     "用法：",
     "  node scripts/generate-image.mjs --api-key <uuid> --prompt '<提示词>'",
+    "  node scripts/generate-image.mjs --api-key <uuid> --prompt '<提示词>' --image <参考图> [--image ...]",
+    "  node scripts/generate-image.mjs --api-key <uuid> --edits --image-file <本地图片> --prompt '<提示词>'",
     "  node scripts/generate-image.mjs --api-key <uuid> --data '<JSON>'",
     "  node scripts/generate-image.mjs --api-key <uuid> --data-file <JSON文件>",
     "  node scripts/generate-image.mjs --api-key <uuid> --prompt '<提示词>' --output ./images",
@@ -54,11 +78,26 @@ function usage() {
     "素材比例跟随草稿：1080×1920 草稿用 --size 1080x1920（Gemini 可用 --aspect-ratio 9:16）；",
     "1920×1080 草稿用 --size 1920x1080（Gemini 用 --aspect-ratio 16:9）。",
     "",
+    "常用参数：",
+    "  --model <模型>           切换模型，如 qwen-image-3.0-pro、gemini-3.1-flash-image",
+    "  --size <尺寸>            1080x1920 / 1920x1080 / 1024x1024；Gemini 也接受 1K / 2K / 4K",
+    "  --n <张数>               单次上限：千问 6、万相/豆包 4、Gemini 1",
+    "  --image <地址>           参考图，公网 URL 或 data:image/...;base64,...，可重复",
+    "  --negative-prompt <词>   反向提示词",
+    "  --seed <整数>            随机种子（阿里、豆包、Gemini 支持）",
+    "  --watermark              添加水印（默认关闭）",
+    "  --response-format <格式> url（默认）/ b64_json；b64_json 时 --output 直接保存 Base64 图片",
+    "  --edits                  改用 /images/edits 的 multipart 图生图（配合 --image-file）",
+    "  --image-file <路径>      本地参考图，可重复；仅与 --edits 一起使用",
+    "  --output <目录>          保存生成图片到本地",
+    "",
     "示例：",
     `  node scripts/generate-image.mjs --api-key <uuid> --prompt '窗台上的橘猫，晨光，浅景深'`,
     `  node scripts/generate-image.mjs --api-key <uuid> --model qwen-image-3.0-pro --prompt '...' --n 3`,
     `  node scripts/generate-image.mjs --api-key <uuid> --prompt '...' --size 1080x1920`,
-    `  node scripts/generate-image.mjs --api-key <uuid> --model gemini-3.1-flash-image --prompt '改成海边日落' --aspect-ratio 9:16`,
+    `  node scripts/generate-image.mjs --api-key <uuid> --prompt '改成海边日落' --image https://example.com/photo.jpg`,
+    `  node scripts/generate-image.mjs --api-key <uuid> --edits --image-file ./photo.jpg --prompt '改成海边日落'`,
+    `  node scripts/generate-image.mjs --api-key <uuid> --model gemini-3.1-flash-image --prompt '...' --aspect-ratio 9:16 --response-format b64_json --output ./images`,
     "",
     "apiKey 也可放在环境变量 JCAIGC_API_KEY。",
     `基地址：${BASE_URL}`,
@@ -74,12 +113,18 @@ function parseArgs(args) {
     "--size",
     "--aspect-ratio",
     "--n",
+    "--image",
+    "--image-file",
+    "--negative-prompt",
+    "--seed",
+    "--response-format",
     "--data",
     "--data-file",
     "--output",
     "--prefix",
     "--timeout",
   ];
+  const repeatable = new Set(["--image", "--image-file"]);
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === "--help" || argument === "-h") {
@@ -90,10 +135,23 @@ function parseArgs(args) {
       options.models = true;
       continue;
     }
+    if (argument === "--edits") {
+      options.edits = true;
+      continue;
+    }
+    if (argument === "--watermark") {
+      options.watermark = true;
+      continue;
+    }
     if (valued.includes(argument)) {
       const value = args[index + 1];
       if (!value) throw new Error(`${argument}缺少参数`);
-      options[argument.slice(2)] = value;
+      const key = argument.slice(2);
+      if (repeatable.has(argument)) {
+        (options[key] ??= []).push(value);
+      } else {
+        options[key] = value;
+      }
       index += 1;
       continue;
     }
@@ -151,12 +209,48 @@ async function requestJson(path, apiKey, init = {}, timeoutMs = 30_000) {
 
 function tierForSize(size) {
   if (typeof size !== "string") return "1K";
+  const normalized = size.trim().toUpperCase();
+  if (["1K", "2K", "4K"].includes(normalized)) return normalized;
   const match = size.match(/(\d+)\s*[x×]\s*(\d+)/i);
   if (!match) return "1K";
   const longest = Math.max(Number(match[1]), Number(match[2]));
   if (longest >= 4096) return "4K";
   if (longest >= 2048) return "2K";
   return "1K";
+}
+
+function referenceCount(payload) {
+  for (const key of ["image", "image_url", "image_urls", "images"]) {
+    const value = payload[key];
+    if (value == null) continue;
+    return Array.isArray(value) ? value.length : 1;
+  }
+  return 0;
+}
+
+function hasReference(payload) {
+  return ["image", "image_url", "image_urls", "images"].some((key) => {
+    const value = payload[key];
+    return value != null && (!Array.isArray(value) || value.length > 0);
+  });
+}
+
+function validateLimits(model, n, imageCount) {
+  const limits = MODEL_LIMITS[model];
+  if (!limits) return;
+  if (n > limits.maxN) {
+    throw new Error(
+      `${model} 单次最多生成 ${limits.maxN} 张（当前 n=${n}），请减少张数或拆成多次请求`,
+    );
+  }
+  if (imageCount > 0 && limits.maxImages === 0) {
+    throw new Error(`${model} 不支持参考图，请换用支持参考图的模型`);
+  }
+  if (imageCount > limits.maxImages) {
+    throw new Error(
+      `${model} 最多支持 ${limits.maxImages} 张参考图（当前 ${imageCount} 张）`,
+    );
+  }
 }
 
 /** 生成给用户看的计费说明；未知模型只提示按网关价目表计费。 */
@@ -178,6 +272,16 @@ function formatBilling(model, size, n) {
   } else {
     lines.push(`计费：按网关价目表计费（${n} 张），具体单价以控制台为准`);
   }
+
+  const limits = MODEL_LIMITS[model];
+  if (limits) {
+    lines.push(
+      `单次上限：${limits.maxN} 张；` +
+        (limits.maxImages > 0
+          ? `参考图最多 ${limits.maxImages} 张`
+          : "不支持参考图"),
+    );
+  }
   lines.push("可换其它模型；完整价目见 references/generate-image.md。");
   return lines.join("\n");
 }
@@ -191,22 +295,76 @@ function extensionFor(url, contentType) {
   return ".png";
 }
 
-async function downloadImages(urls, outputDir, prefix) {
+function extensionForBuffer(buffer) {
+  if (
+    buffer.length >= 8 &&
+    buffer
+      .subarray(0, 8)
+      .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
+    return ".png";
+  }
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return ".jpg";
+  }
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buffer.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return ".webp";
+  }
+  if (buffer.length >= 3 && buffer.subarray(0, 3).toString("ascii") === "GIF") {
+    return ".gif";
+  }
+  return ".png";
+}
+
+async function saveImages(result, outputDir, prefix) {
   await mkdir(outputDir, { recursive: true });
+  const items = Array.isArray(result.data) ? result.data : [];
   const saved = [];
-  for (let index = 0; index < urls.length; index += 1) {
-    const url = urls[index];
-    const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
-    if (!response.ok) {
-      throw new Error(`下载生成图片失败（HTTP ${response.status}）：${url}`);
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    const targetIndex = index + 1;
+
+    if (typeof item?.url === "string") {
+      const url = item.url;
+      const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+      if (!response.ok) {
+        throw new Error(`下载生成图片失败（HTTP ${response.status}）：${url}`);
+      }
+      const buffer = Buffer.from(await response.arrayBuffer());
+      const extension = extensionFor(url, response.headers.get("content-type"));
+      const target = join(outputDir, `${prefix}-${targetIndex}${extension}`);
+      await writeFile(target, buffer);
+      saved.push(target);
+      continue;
     }
-    const buffer = Buffer.from(await response.arrayBuffer());
-    const extension = extensionFor(url, response.headers.get("content-type"));
-    const target = join(outputDir, `${prefix}-${index + 1}${extension}`);
-    await writeFile(target, buffer);
-    saved.push(target);
+
+    if (typeof item?.b64_json === "string") {
+      const buffer = Buffer.from(item.b64_json, "base64");
+      const extension = extensionForBuffer(buffer);
+      const target = join(outputDir, `${prefix}-${targetIndex}${extension}`);
+      await writeFile(target, buffer);
+      saved.push(target);
+    }
   }
   return saved;
+}
+
+async function buildMultipart(payload, imageFiles) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(payload)) {
+    if (value == null) continue;
+    form.append(key, typeof value === "object" ? JSON.stringify(value) : String(value));
+  }
+  for (const file of imageFiles) {
+    const buffer = await readFile(file);
+    const type = MIME_BY_EXT[extname(file).toLowerCase()] ?? "application/octet-stream";
+    form.append("image", new Blob([buffer], { type }), basename(file));
+  }
+  return form;
 }
 
 async function main() {
@@ -257,47 +415,93 @@ async function main() {
       payload.aspect_ratio = options["aspect-ratio"];
     } else {
       process.stderr.write(
-        "提示：aspect_ratio 仅 Gemini 两条支持，已忽略；非 Gemini 请用 --size 指定 9:16/16:9 尺寸。\n",
+        "提示：aspect_ratio 仅 Gemini 两条支持，其它模型会忽略；非 Gemini 请用 --size 指定 9:16/16:9 尺寸。\n",
       );
     }
   }
   if (options.n != null) payload.n = Number(options.n);
+  if (options.image) {
+    if (hasReference(payload)) {
+      throw new Error("--image 与 --data 中的参考图字段不能同时使用");
+    }
+    payload.image = options.image.length === 1 ? options.image[0] : options.image;
+  }
+  if (options["negative-prompt"]) payload.negative_prompt = options["negative-prompt"];
+  if (options.seed != null) {
+    const seed = Number(options.seed);
+    if (!Number.isInteger(seed) || seed < 0) {
+      throw new Error("--seed 必须是非负整数");
+    }
+    payload.seed = seed;
+  }
+  if (options.watermark) payload.watermark = true;
+  if (options["response-format"]) {
+    if (!["url", "b64_json"].includes(options["response-format"])) {
+      throw new Error("--response-format 只能是 url 或 b64_json");
+    }
+    payload.response_format = options["response-format"];
+  }
 
-  const isGemini = payload.model.startsWith("gemini-");
-  if (!isGemini && !payload.prompt) {
-    throw new Error("缺少提示词：请提供 --prompt 或 --data 中的 prompt");
+  const imageFiles = options["image-file"] ?? [];
+  if (options.edits) {
+    if (imageFiles.length === 0) {
+      throw new Error("--edits 需要至少一个 --image-file");
+    }
+    if (hasReference(payload)) {
+      throw new Error("--edits 用 --image-file 传图，不要再传 image/image_url 等字段");
+    }
+  } else if (imageFiles.length > 0) {
+    throw new Error("--image-file 只用于 --edits；URL 参考图请用 --image");
+  }
+
+  const hasImage = imageFiles.length > 0 || hasReference(payload);
+  if (!payload.prompt && !hasImage) {
+    throw new Error(
+      "缺少提示词：请提供 --prompt，或用 --image / --image-file 提供参考图",
+    );
   }
   if (payload.n != null && (!Number.isInteger(payload.n) || payload.n < 1)) {
     throw new Error("--n 必须是大于等于 1 的整数");
   }
 
   const n = payload.n ?? 1;
+  const imageCount = imageFiles.length > 0 ? imageFiles.length : referenceCount(payload);
+  validateLimits(payload.model, n, imageCount);
+
   process.stderr.write(`${formatBilling(payload.model, payload.size, n)}\n`);
 
   const timeoutMs = options.timeout ? Number(options.timeout) : 600_000;
-  const result = await requestJson(
-    "/images/generations",
-    apiKey,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-    },
-    timeoutMs,
-  );
+  let result;
+  if (options.edits) {
+    const form = await buildMultipart(payload, imageFiles);
+    result = await requestJson(
+      "/images/edits",
+      apiKey,
+      { method: "POST", body: form },
+      timeoutMs,
+    );
+  } else {
+    result = await requestJson(
+      "/images/generations",
+      apiKey,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+      timeoutMs,
+    );
+  }
 
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 
   if (options.output) {
-    const urls = Array.isArray(result.data)
-      ? result.data.map((item) => item?.url).filter((url) => typeof url === "string")
-      : [];
-    if (urls.length > 0) {
-      const saved = await downloadImages(
-        urls,
-        options.output,
-        options.prefix || "image",
-      );
+    const saved = await saveImages(
+      result,
+      options.output,
+      options.prefix || "image",
+    );
+    if (saved.length > 0) {
       process.stderr.write(`已保存 ${saved.length} 张：\n${saved.join("\n")}\n`);
     }
   }

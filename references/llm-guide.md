@@ -18,8 +18,11 @@
    `/openapi/autosubrt/v1/`，按音频时长 0.00022 元/秒计费，需要 `apiKey`。`asr` / `asr_srt`
    返回**毫秒**，`asr_text_align` 返回**微秒**（可直接给 `add_captions`）。普通音频转文字走
    规则 12 的语音网关（默认 `volc.bigasr.auc_turbo`）。
-10. **图像生成是独立网关**：基地址 `https://api.jcaigc.cn/v1`，`POST /v1/images/generations`，
-    鉴权用 `Authorization: Bearer <apiKey>`，按张计费（0.12–1.12 元/张），同步返回图片 URL。
+10. **图像生成是独立网关**：基地址 `https://api.jcaigc.cn/v1`，JSON 走
+    `POST /v1/images/generations`，OpenAI SDK 兼容的 multipart 图生图走 `POST /v1/images/edits`；
+    鉴权用 `Authorization: Bearer <apiKey>`，按张计费（0.12–1.12 元/张），同步返回图片 URL
+    或 `b64_json`。参考图已对豆包、千问、万相 Pro 与 Gemini 开放，各有张数上限。
+    只传参考文档列出的参数，未知字段会返回 `400 unsupported_parameter`。
 11. **视频生成是同一独立网关**：`POST /v1/video/generations` 提交，`GET /v1/video/generations/{task_id}`
     轮询；按秒计费，默认 `doubao-seedance-2.0` + 480P（0.45 元/秒）。异步任务要及时轮询，
     30 分钟未取结果会 `expired` 且不退预扣费用。
@@ -68,7 +71,8 @@ flowchart LR
 
 需要配图/封面时，`POST https://api.jcaigc.cn/v1/images/generations`，
 请求头 `Authorization: Bearer <apiKey>`。**默认模型 `doubao-seedream-5-0-flash`（0.12 元/张）**；
-用户未指定时用它，调用前告知单价、张数与预计费用，并说明可以换其它模型。
+网关要求显式传 `model`，技能脚本未指定时补默认。用户未指定时用它，调用前告知单价、张数与
+预计费用，并说明可以换其它模型。
 
 ```json
 {
@@ -79,9 +83,12 @@ flowchart LR
 }
 ```
 
-响应同步返回 `data[].url`，可直接作为 `add_images` 的 `image_url`。按张计费，`n` 张就是
-`单价 × n`。Gemini 两条支持参考图改图、每次只生成 1 张、结果 URL 默认 7 天有效。
-模型清单可用 `GET https://api.jcaigc.cn/v1/models` 查询。详见 [generate-image.md](generate-image.md)。
+响应同步返回 `data[].url`（或 `response_format: "b64_json"` 时的 `data[].b64_json`），
+可直接作为 `add_images` 的 `image_url`。按张计费，`n` 张就是 `单价 × n`。
+单次上限千问 6、万相/豆包 4、Gemini 1；参考图上限豆包 10、千问/万相 Pro 4、Gemini 14，
+`wan2.7-image` 不支持。Gemini 结果 URL 默认 7 天有效，长期保存用 `b64_json`。
+本地图片改图可走 `POST /v1/images/edits`（multipart，`image` 文件）。模型清单可用
+`GET https://api.jcaigc.cn/v1/models` 查询。详见 [generate-image.md](generate-image.md)。
 
 ## 可选：视频生成（独立网关）
 

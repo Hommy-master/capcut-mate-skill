@@ -18,8 +18,10 @@
 - **字幕/时间线 ASR 是独立服务（autosubrt）**：基地址 `https://autosubrt.jcaigc.cn`，路径前缀
   `/openapi/autosubrt/v1/`，按音频时长 0.00022 元/秒计费（识别成功后扣费），需要 `apiKey`；
   与剪映小助手共用充值余额。普通「音频转文字」走下面的语音网关。
-- **图像生成是独立网关**：基地址 `https://api.jcaigc.cn/v1`，`POST /v1/images/generations`，
-  鉴权用 `Authorization: Bearer <apiKey>`，按张计费（0.12–1.12 元/张），同步返回图片 URL。
+- **图像生成是独立网关**：基地址 `https://api.jcaigc.cn/v1`，JSON 走
+  `POST /v1/images/generations`，OpenAI SDK 兼容的 multipart 图生图走 `POST /v1/images/edits`；
+  鉴权用 `Authorization: Bearer <apiKey>`，按张计费（0.12–1.12 元/张），同步返回图片 URL
+  或 `b64_json`。参考图上限因模型而异，超出返回 400。
 - **视频生成是同一独立网关**：`POST /v1/video/generations` 提交任务，
   `GET /v1/video/generations/{task_id}` 轮询；按秒计费，默认 `doubao-seedance-2.0` + 480P（0.45 元/秒）。
 - **语音网关也是同一独立网关**：`POST /v1/audio/transcriptions`（ASR）、`POST /v1/audio/speech`（TTS）、

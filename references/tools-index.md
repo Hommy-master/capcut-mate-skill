@@ -106,18 +106,22 @@
 ## 图像生成（独立网关）
 
 图像生成走独立网关：基地址 `https://api.jcaigc.cn/v1`，鉴权用 `Authorization: Bearer <apiKey>`，
-**按张计费**，同步返回图片 URL。**默认模型 `doubao-seedream-5-0-flash`（0.12 元/张）**；
-用户未指定时用它，调用前告知计费并可换其它模型。**比例跟随草稿**：1080×1920 → 9:16
-（非 Gemini `size`，Gemini `aspect_ratio`）；1920×1080 → 16:9；用户指定优先。
+**按张计费**，同步返回图片 URL 或 `b64_json`。**默认模型 `doubao-seedream-5-0-flash`（0.12 元/张）**；
+网关要求显式传 `model`，技能脚本未指定时补默认。用户未指定时用它，调用前告知计费并可换其它模型。
+**比例跟随草稿**：1080×1920 → 9:16（非 Gemini `size`，Gemini `aspect_ratio`）；
+1920×1080 → 16:9；用户指定优先。
 
 | 需求 | 接口 | 方法 | 参考 |
 |---|---|---|---|
-| 文生图 / 参考图改图 | `POST /v1/images/generations` | POST | [generate-image.md](generate-image.md) |
+| 文生图 / 参考图生图（JSON） | `POST /v1/images/generations` | POST | [generate-image.md](generate-image.md) |
+| 图生图（multipart，OpenAI SDK 兼容） | `POST /v1/images/edits` | POST | [generate-image.md](generate-image.md) |
 | 查询当前可用模型 | `GET /v1/models` | GET | [generate-image.md](generate-image.md) |
 
 支持模型：`qwen-image-3.0-pro`、`qwen-image-3.0`、`wan2.7-image`、`wan2.7-image-pro`、
 `doubao-seedream-5-0-pro`、`doubao-seedream-5-0-flash`、`gemini-3.1-flash-image`、
-`gemini-3.1-flash-lite-image`。完整参数、单价与超时说明见 [generate-image.md](generate-image.md)。
+`gemini-3.1-flash-lite-image`。单次张数上限千问 6、万相/豆包 4、Gemini 1；参考图上限豆包 10、
+千问/万相 Pro 4、Gemini 14，`wan2.7-image` 不支持。完整参数、单价与超时说明见
+[generate-image.md](generate-image.md)。
 
 ## 视频生成（独立网关）
 
