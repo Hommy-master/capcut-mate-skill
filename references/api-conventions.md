@@ -25,7 +25,7 @@
 - **视频生成是同一独立网关**：`POST /v1/video/generations` 提交任务，
   `GET /v1/video/generations/{task_id}` 轮询；按秒计费，默认 `doubao-seedance-2.0` + 480P（0.45 元/秒）。
 - **语音网关也是同一独立网关**：`POST /v1/audio/transcriptions`（ASR）、`POST /v1/audio/speech`（TTS）、
-  `POST /v1/audio/voices`（声音复刻）。ASR 默认 `volc.bigasr.auc_turbo`（0.00022 元/秒），
+  `POST /v1/audio/voices`（声音复刻）。ASR 默认 `fun-asr`（0.00022 元/秒），
   TTS 默认 `seed-tts-2.0`（2.8 元/万字符），复刻默认 `cosyvoice-v3.5-plus`（9.9 元/个）。
 - **音乐生成也是同一独立网关**：`POST /v1/music/generations` 提交，`GET /v1/music/generations/{task_id}`
   轮询；按次计费，默认 `minimax-music-2.0`（0.25 元/次）。
@@ -42,7 +42,7 @@
 | `upload_file` 上传素材 | **是**，UUID 格式，用户自备 | 0.005 元/MB，单次最低 0.002 元（上传成功后扣费） |
 | `gen_video` 导出视频 | **是**，UUID 格式，用户自备 | 0.3 元/分钟（VIP 0.24、SVIP 0.18 元/分钟） |
 | ASR（独立服务 `autosubrt.jcaigc.cn`） | **是**，UUID 格式，用户自备 | 0.00022 元/秒（按音频时长，识别成功后扣费） |
-| 图像生成（独立网关 `api.jcaigc.cn`） | **是**，UUID 格式，用户自备 | 默认 `doubao-seedream-5-0-flash` 0.12 元/张；其它模型 0.2–1.12 元/张（Gemini 按 1K/2K/4K 分档） |
+| 图像生成（独立网关 `api.jcaigc.cn`） | **是**，UUID 格式，用户自备 | 默认 `doubao-seedream-5-0-flash` 0.12 元/张；其它模型 0.2–1.12 元/张（`gemini-3.1-flash-image` 按 1K/2K/4K 分档，`flash-lite` 只支持 1K、0.252 元/张） |
 | 视频生成（独立网关 `api.jcaigc.cn`） | **是**，UUID 格式，用户自备 | 默认 `doubao-seedance-2.0` + 480P 0.45 元/秒；其它文生/图生视频模型与分辨率 0.22–5 元/秒 |
 | 语音网关（独立网关 `api.jcaigc.cn`） | **是**，UUID 格式，用户自备 | ASR 默认 0.00022 元/秒；TTS 默认 2.8 元/万字符；声音复刻默认 9.9 元/个 |
 | 音乐生成（独立网关 `api.jcaigc.cn`） | **是**，UUID 格式，用户自备 | 默认 `minimax-music-2.0` 0.25 元/次；`minimax-music-3.0` 1 元/次 |
@@ -91,10 +91,11 @@ API Key 获取与充值：<https://www.jcaigc.cn>
 
 | 草稿画布 | 优先素材比例 | 图片生成 | 视频生成 | 数字人 |
 |---|---|---|---|---|
-| 1080×1920 | **9:16** | 非 Gemini `size: "1080x1920"`；Gemini `aspect_ratio: "9:16"` | `aspect_ratio: "9:16"` | 竖向人像图/竖屏人物视频 |
-| 1920×1080 | **16:9** | 非 Gemini `size: "1920x1080"`；Gemini `aspect_ratio: "16:9"` | `aspect_ratio: "16:9"` | 横屏人像图/人物视频 |
+| 1080×1920 | **9:16** | 非 Gemini `size: "1080x1920"`；Gemini `aspect_ratio: "9:16"` | 豆包 `ratio: "9:16"`；wan3.0 / happyhorse / Veo `aspect_ratio: "9:16"` | 竖向人像图/竖屏人物视频 |
+| 1920×1080 | **16:9** | 非 Gemini `size: "1920x1080"`；Gemini `aspect_ratio: "16:9"` | 豆包 `ratio: "16:9"`；wan3.0 / happyhorse / Veo `aspect_ratio: "16:9"` | 横屏人像图/人物视频 |
 
-不要默认生成 1:1 或相反方向的素材再裁切。
+不要默认生成 1:1 或相反方向的素材再裁切。豆包 Seedance 不支持 `aspect_ratio`
+（传了返回 400），宽高比用 `ratio`，负向描述写进 `prompt`。
 
 ## 图层与遮挡
 

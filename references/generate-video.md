@@ -31,12 +31,14 @@ GET  https://api.jcaigc.cn/v1/video/generations/{task_id}
 
 生成视频前先看草稿画布；用户明确指定比例时以用户为准：
 
-| 草稿画布 | `aspect_ratio` |
+| 草稿画布 | 宽高比 |
 |---|---|
 | 1080×1920 | **`9:16`** |
 | 1920×1080 | **`16:9`** |
 
-- 默认模型与其它文生/图生视频模型都可以传 `aspect_ratio`；Veo 只支持 `16:9` 与 `9:16`。
+- 豆包 Seedance **只认 `ratio`**，传 `aspect_ratio` 会返回 `400`；技能脚本会自动把
+  `aspect_ratio` 改写成 `ratio`。
+- `wan3.0-video`、`happyhorse-1.1-*` 与 Veo 用 `aspect_ratio`；Veo 只支持 `16:9` 与 `9:16`。
 - 不要默认生成 16:9 再裁切；需要与草稿一致时直接按上表传比例。
 
 ## 支持的模型与分辨率
@@ -60,6 +62,16 @@ GET  https://api.jcaigc.cn/v1/video/generations/{task_id}
   `video_url` 会直接返回 `400`。
 - 数字人（`audio_url` / `video_url`）走同一个提交接口，但属于数字人能力，本参考不展开。
 
+> ⚠️ **不同模型接受的参数不一样，不支持的字段会直接报错**
+>
+> - **豆包 Seedance**：只接受固定字段，**`negative_prompt`、`aspect_ratio`、`prompt_extend` 都不支持**，
+>   传了会返回 `400` 并列出可用参数，不会被静默忽略。负向描述请写进 `prompt`（例如
+>   「画面中不要出现文字、水印、logo」），宽高比改用 `ratio`。技能脚本会把 `aspect_ratio`
+>   改写成 `ratio`、把 `negative_prompt` 并入 `prompt`；遇到 `prompt_extend` 会直接报错。
+> - **`wan3.0-video` / `happyhorse-1.1-*`**：上表之外的键会原样带进上游报文，由上游判断是否可用；
+>   支持 `negative_prompt`。
+> - **Veo 3.1**：按上表字段重建上游报文，表外字段不会带到上游（相当于忽略）；支持 `negative_prompt`。
+
 > 上表是网关价目表；**线上实际单价以控制台「模型与定价」为准**。模型可用性可用
 > `GET https://api.jcaigc.cn/v1/models` 查询。价目表没有条目的模型会返回 HTTP 503
 > `model_not_priced`。
@@ -71,14 +83,14 @@ GET  https://api.jcaigc.cn/v1/video/generations/{task_id}
 | `model` | 是 | 模型名；本技能默认 `doubao-seedance-2.0` |
 | `prompt` | 文生视频必填 | 提示词 |
 | `image_url` | 图生视频必填 | 首帧图地址；别名 `image`、`first_frame_image`、`img_url` |
-| `negative_prompt` | 否 | 反向提示词 |
+| `negative_prompt` | 否 | 反向提示词；`wan3.0-video`、`happyhorse-1.1-*` 与 Veo 支持，**豆包 Seedance 不支持**（传了返回 `400`），请把要避免的内容写进 `prompt` |
 | `resolution` / `size` | 否 | 分辨率，同时影响计费档位；默认 `480P`（默认模型） |
-| `aspect_ratio` / `ratio` | 否 | 宽高比；Veo 只支持 `16:9` 与 `9:16` |
+| `aspect_ratio` / `ratio` | 否 | 宽高比；**豆包只认 `ratio`**，传 `aspect_ratio` 会返回 `400`；Veo 只支持 `16:9` 与 `9:16` |
 | `duration` | 否 | 视频时长（秒）；Veo 只接受 `4` / `6` / `8`，缺省 `8` |
 | `audio_generation` | 否 | 仅 Veo：`enabled` / `disabled`（也接受布尔值），默认 `disabled`；开启按有声档计价 |
 | `last_frame_url` | 否 | 尾帧图地址（Veo），必须同时提供首帧 |
 | `reference_images` | 否 | 参考图列表（Veo），最多 3 张，与首尾帧不能同时使用 |
-| `prompt_extend` / `seed` | 否 | 交由上游处理的扩展参数 |
+| `prompt_extend` / `seed` | 否 | `seed` 交由上游处理；`prompt_extend` 会带给 `wan3.0-video` / `happyhorse-1.1-*` 上游，Veo 不会带到上游，**豆包传了返回 `400`** |
 | `enhance_prompt` | 否 | 仅 Veo：是否让上游扩写提示词 |
 
 ## 提交示例
@@ -89,9 +101,9 @@ curl -X POST https://api.jcaigc.cn/v1/video/generations \
   -H "Content-Type: application/json" \
   -d '{
     "model": "doubao-seedance-2.0",
-    "prompt": "镜头缓慢推进，雨后的城市街道，霓虹倒影",
+    "prompt": "镜头缓慢推进，雨后的城市街道，霓虹倒影；画面中不要出现文字、水印、logo",
     "resolution": "480P",
-    "aspect_ratio": "9:16",
+    "ratio": "9:16",
     "duration": 5
   }'
 ```
@@ -160,15 +172,18 @@ curl https://api.jcaigc.cn/v1/video/generations/task_你的任务号 \
 
 1. **默认模型 / 分辨率**：用户未指定时用 `doubao-seedance-2.0` + `480P`（0.45 元/秒）；
    调用前告知模型、分辨率、预计时长与费用，并说明可换其它模型和分辨率。
-2. **比例跟随草稿**：1080×1920 草稿传 `aspect_ratio: "9:16"`；1920×1080 传 `"16:9"`。
-   用户指定比例时以用户为准；Veo 只支持这两个比例。
-3. **时长**：时长直接影响费用。用户未指定时可按 5 秒估算，但要说明这是估算；
+2. **比例跟随草稿**：1080×1920 草稿传 `9:16`；1920×1080 传 `16:9`。豆包 Seedance 用
+   `ratio`，`wan3.0-video` / `happyhorse-1.1` / Veo 用 `aspect_ratio`。用户指定比例时以用户为准；
+   Veo 只支持这两个比例。
+3. **豆包参数限制**：Seedance 不支持 `negative_prompt`、`aspect_ratio`、`prompt_extend`，
+   传了会返回 `400`；负向描述写进 `prompt`，宽高比用 `ratio`。
+4. **时长**：时长直接影响费用。用户未指定时可按 5 秒估算，但要说明这是估算；
    Veo 只接受 4 / 6 / 8 秒。
-4. **图生视频**：提供 `image_url` 即走图生视频；`happyhorse-1.1-t2v` 不支持图生，
+5. **图生视频**：提供 `image_url` 即走图生视频；`happyhorse-1.1-t2v` 不支持图生，
    `happyhorse-1.1-i2v` 必须提供首帧图。
-5. **数字人**：带 `audio_url` / `video_url` 会进入数字人能力，见 [digital-human.md](digital-human.md)。
-6. **及时轮询**：30 分钟不取结果会 `expired` 且不退预扣费用。
-7. **与草稿配合**：拿到 `video_url` 后可直接作为 `add_videos` 的 `video_infos[].video_url`。
+6. **数字人**：带 `audio_url` / `video_url` 会进入数字人能力，见 [digital-human.md](digital-human.md)。
+7. **及时轮询**：30 分钟不取结果会 `expired` 且不退预扣费用。
+8. **与草稿配合**：拿到 `video_url` 后可直接作为 `add_videos` 的 `video_infos[].video_url`。
 
 ## 相关接口
 

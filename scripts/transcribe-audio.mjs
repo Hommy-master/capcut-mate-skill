@@ -12,35 +12,28 @@ import { pathToFileURL } from "node:url";
  * 鉴权：Authorization: Bearer <apiKey>
  * 接口：POST /audio/transcriptions（/audio/translations 行为相同，不做翻译）
  *
- * 默认模型：volc.bigasr.auc_turbo（0.00022 元/秒，收本地文件或公网地址）。
+ * 默认模型：fun-asr（0.00022 元/秒，收本地文件或公网地址，适合长音频）。
  */
 
 export const DEFAULT_BASE_URL = "https://api.jcaigc.cn/v1";
-export const DEFAULT_MODEL = "volc.bigasr.auc_turbo";
+export const DEFAULT_MODEL = "fun-asr";
 
 const MODEL_INFO = {
-  "volc.bigasr.auc_turbo": {
+  "fun-asr": {
     price: 0.00022,
     input: "both",
-    maxFileMb: 100,
-    note: "豆包极速版，收文件或公网地址，≤100MB / ≤2 小时",
-  },
-  "volc.seedasr.auc": {
-    price: 0.00025,
-    input: "url",
-    note: "豆包标准版，只收公网地址，效果最好，最多等 10 分钟",
+    note: "阿里，原生录音文件识别；网关自动上传本地文件并轮询，适合长音频",
   },
   "qwen3-asr-flash": {
     price: 0.00022,
     input: "file",
     maxFileMb: 7.5,
-    note: "阿里，只能上传文件，原始文件约 <7.5MB",
+    note: "阿里，只能上传文件，响应最快，适合短音频；原始文件约 <7.5MB",
   },
-  "fun-asr": {
-    price: 0.00022,
-    input: "file",
-    maxFileMb: 7.5,
-    note: "阿里，与 qwen3-asr-flash 同链路同价",
+  "volc.seedasr.auc": {
+    price: 0.00025,
+    input: "url",
+    note: "豆包标准版，只收公网地址，效果最好，最多等 10 分钟",
   },
 };
 
@@ -70,8 +63,8 @@ function usage() {
     "  node scripts/transcribe-audio.mjs --api-key <uuid> --file-url https://example.com/a.mp3",
     "  node scripts/transcribe-audio.mjs --api-key <uuid> --file ./audio.mp3 --response-format verbose_json",
     "",
-    `默认模型：${DEFAULT_MODEL}（0.00022 元/秒，收文件或公网地址）。`,
-    "可选模型：qwen3-asr-flash / fun-asr（只收文件）、volc.seedasr.auc（只收公网地址）。",
+    `默认模型：${DEFAULT_MODEL}（0.00022 元/秒，收文件或公网地址，适合长音频）。`,
+    "可选模型：qwen3-asr-flash（只收文件，短音频约 <7.5MB）、volc.seedasr.auc（只收公网地址）。",
     "",
     "apiKey 也可放在环境变量 JCAIGC_API_KEY。",
     `基地址：${BASE_URL}`,

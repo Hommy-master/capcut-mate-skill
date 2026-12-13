@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
  *   https://autosubrt.jcaigc.cn/openapi/autosubrt/v1
  *
  * 适合 SRT 字幕、逐字时间线和文本对齐；普通「音频转文字」用
- * scripts/transcribe-audio.mjs（网关，默认 volc.bigasr.auc_turbo）。
+ * scripts/transcribe-audio.mjs（网关，默认 fun-asr）。
  *
  * 按音频时长计费（0.00022 元/秒，识别成功后扣费），需要 apiKey。
  */

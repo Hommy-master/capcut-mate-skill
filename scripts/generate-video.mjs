@@ -25,21 +25,25 @@ const MODEL_INFO = {
     mode: "both",
     defaultResolution: "480P",
     tiers: { "480P": 0.45, "720P": 1, "1080P": 2.5, "4K": 5 },
+    doubao: true,
   },
   "doubao-seedance-2.0-fast": {
     mode: "both",
     defaultResolution: "480P",
     tiers: { "480P": 0.36, "720P": 0.8 },
+    doubao: true,
   },
   "doubao-seedance-2.0-mini": {
     mode: "both",
     defaultResolution: "480P",
     tiers: { "480P": 0.22, "720P": 0.5 },
+    doubao: true,
   },
   "doubao-seedance-2.5": {
     mode: "both",
     defaultResolution: "720P",
     tiers: { "720P": 1.6, "1080P": 3.8 },
+    doubao: true,
   },
   "wan3.0-video": {
     mode: "both",
@@ -111,6 +115,7 @@ function usage() {
     "  --duration <秒>         视频时长；Veo 只接受 4 / 6 / 8",
     "  --image-url <URL>       首帧图，走图生视频",
     "  --aspect-ratio <比例>   9:16（1080×1920 草稿）/ 16:9（1920×1080 草稿）；Veo 只支持这两个",
+    "                           豆包 Seedance 只认 ratio，脚本会自动把 aspect_ratio 改写成 ratio",
     "  --audio                 仅 Veo：生成原生音频（按有声档计价）",
     "  --submit-only           只提交任务，不轮询",
     "  --output <文件>         完成后下载视频到本地",
@@ -392,6 +397,37 @@ async function main() {
     throw new Error(
       "audio_url / video_url 属于数字人能力；请改用 scripts/generate-digital-human.mjs",
     );
+  }
+
+  // 豆包 Seedance 只接受固定字段：aspect_ratio 改用 ratio，
+  // negative_prompt 需写进 prompt，prompt_extend 不支持（传了网关返回 400）。
+  if (modelInfo.doubao) {
+    if (payload.aspect_ratio != null) {
+      if (payload.ratio != null && payload.ratio !== payload.aspect_ratio) {
+        throw new Error(
+          `豆包 Seedance 只认 ratio；aspect_ratio（${payload.aspect_ratio}）与 ratio（${payload.ratio}）冲突，请只保留一个`,
+        );
+      }
+      payload.ratio = payload.aspect_ratio;
+      delete payload.aspect_ratio;
+    }
+    if (payload.negative_prompt != null) {
+      const negative = String(payload.negative_prompt).trim();
+      delete payload.negative_prompt;
+      if (negative) {
+        payload.prompt = payload.prompt
+          ? `${payload.prompt}\n画面中不要出现：${negative}`
+          : `画面中不要出现：${negative}`;
+        process.stderr.write(
+          "提示：豆包 Seedance 不支持 negative_prompt，已把负向描述并入 prompt。\n",
+        );
+      }
+    }
+    if (payload.prompt_extend != null) {
+      throw new Error(
+        "豆包 Seedance 不支持 prompt_extend；请改写进 prompt，或换 wan3.0-video / happyhorse-1.1 / Veo",
+      );
+    }
   }
   if (!modelInfo.veo && (payload.last_frame_url || payload.reference_images)) {
     throw new Error("last_frame_url / reference_images 仅 Veo 模型支持");

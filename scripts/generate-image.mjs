@@ -21,7 +21,7 @@ export const DEFAULT_BASE_URL = "https://api.jcaigc.cn/v1";
 /** 默认图像生成模型：最便宜、速度最快，适合大多数配图。 */
 export const DEFAULT_MODEL = "doubao-seedream-5-0-flash";
 
-/** 网关价目表（元/张）；Gemini 两条按 1K/2K/4K 分档。 */
+/** 网关价目表（元/张）；gemini-3.1-flash-image 按 1K/2K/4K 分档，flash-lite 只支持 1K。 */
 const IMAGE_PRICES = {
   "doubao-seedream-5-0-flash": { fixed: 0.12 },
   "qwen-image-3.0": { fixed: 0.2 },
@@ -29,9 +29,7 @@ const IMAGE_PRICES = {
   "doubao-seedream-5-0-pro": { fixed: 0.3 },
   "qwen-image-3.0-pro": { fixed: 0.5 },
   "wan2.7-image": { fixed: 0.5 },
-  "gemini-3.1-flash-lite-image": {
-    tiers: { "1K": 0.252, "2K": 0.302, "4K": 0.363 },
-  },
+  "gemini-3.1-flash-lite-image": { fixed: 0.252, maxTier: "1K" },
   "gemini-3.1-flash-image": {
     tiers: { "1K": 0.5, "2K": 0.75, "4K": 1.12 },
   },
@@ -81,6 +79,7 @@ function usage() {
     "常用参数：",
     "  --model <模型>           切换模型，如 qwen-image-3.0-pro、gemini-3.1-flash-image",
     "  --size <尺寸>            1080x1920 / 1920x1080 / 1024x1024；Gemini 也接受 1K / 2K / 4K",
+    "                           gemini-3.1-flash-lite-image 只支持 1K（2K/4K 请换 gemini-3.1-flash-image）",
     "  --n <张数>               单次上限：千问 6、万相/豆包 4、Gemini 1",
     "  --image <地址>           参考图，公网 URL 或 data:image/...;base64,...，可重复",
     "  --negative-prompt <词>   反向提示词",
@@ -253,6 +252,19 @@ function validateLimits(model, n, imageCount) {
   }
 }
 
+/** 只支持 1K 输出的模型（gemini-3.1-flash-lite-image），挡掉 2K/4K 请求。 */
+function validateOutputTier(model, size) {
+  const maxTier = IMAGE_PRICES[model]?.maxTier;
+  if (!maxTier) return;
+  const order = ["1K", "2K", "4K"];
+  const tier = tierForSize(size);
+  if (order.indexOf(tier) > order.indexOf(maxTier)) {
+    throw new Error(
+      `${model} 只支持 ${maxTier} 输出（当前 ${size || "未指定"}）；需要 2K/4K 请换 gemini-3.1-flash-image`,
+    );
+  }
+}
+
 /** 生成给用户看的计费说明；未知模型只提示按网关价目表计费。 */
 function formatBilling(model, size, n) {
   const lines = [];
@@ -261,7 +273,10 @@ function formatBilling(model, size, n) {
 
   const price = IMAGE_PRICES[model];
   if (price?.fixed != null) {
-    lines.push(`计费：${price.fixed} 元/张 × ${n} 张 = ${(price.fixed * n).toFixed(2)} 元`);
+    lines.push(
+      `计费：${price.fixed} 元/张 × ${n} 张 = ${(price.fixed * n).toFixed(2)} 元` +
+        (price.maxTier ? `（只支持 ${price.maxTier} 输出）` : ""),
+    );
   } else if (price?.tiers) {
     const tier = tierForSize(size);
     const unit = price.tiers[tier];
@@ -467,6 +482,7 @@ async function main() {
   const n = payload.n ?? 1;
   const imageCount = imageFiles.length > 0 ? imageFiles.length : referenceCount(payload);
   validateLimits(payload.model, n, imageCount);
+  validateOutputTier(payload.model, payload.size);
 
   process.stderr.write(`${formatBilling(payload.model, payload.size, n)}\n`);
 

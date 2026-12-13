@@ -22,7 +22,7 @@ GET  https://api.jcaigc.cn/v1/music/generations/{task_id}
 | 模型 | 说明 | 单价 |
 |------|------|------|
 | `minimax-music-2.0` | MiniMax Music 2.0，成本更低的一档 | **0.25 元/次（默认）** |
-| `minimax-music-3.0` | MiniMax Music 3.0，更新的编曲与演唱效果，支持采样率与码率设置 | **1 元/次** |
+| `minimax-music-3.0` | MiniMax Music 3.0，更新的编曲与演唱效果，支持采样率（16000/24000/32000/44100）与码率（32000/64000/128000/256000）设置 | **1 元/次** |
 
 - 两款模型都由 MiniMaxMusic 承接；`GET /v1/models` 可查当前账号可用清单。
 - 价目表没有的模型会返回 HTTP 503 `model_not_priced`。
@@ -35,8 +35,8 @@ GET  https://api.jcaigc.cn/v1/music/generations/{task_id}
 | `prompt` | 是 | 风格提示词，描述曲风、乐器、人声音色与情绪 |
 | `lyrics` | 否 | 歌词；可用 `[Verse]` / `[Chorus]` 标注段落，留空由模型按风格发挥 |
 | `output_format` | 否 | `mp3`（默认）/ `wav` / `flac`；别名 `format` 同样接受 |
-| `sample_rate` | 否 | 采样率（Hz），**仅 `minimax-music-3.0`** |
-| `bitrate` | 否 | 码率（bps），**仅 `minimax-music-3.0`** |
+| `sample_rate` | 否 | 采样率（Hz），**仅 `minimax-music-3.0`**；可选 `16000` / `24000` / `32000` / `44100`，缺省 `44100` |
+| `bitrate` | 否 | 码率（bps），**仅 `minimax-music-3.0`**；可选 `32000` / `64000` / `128000` / `256000`，缺省 `256000` |
 
 ## 提交示例
 

@@ -156,7 +156,7 @@ Base URL `https://api.jcaigc.cn/v1`，鉴权 `Authorization: Bearer <apiKey>`，
   "model": "doubao-seedance-2.0",
   "prompt": "镜头缓慢推进，雨后的城市街道，霓虹倒影",
   "resolution": "480P",
-  "aspect_ratio": "9:16",
+  "ratio": "9:16",
   "duration": 5
 }
 ```
@@ -167,9 +167,10 @@ Base URL `https://api.jcaigc.cn/v1`，鉴权 `Authorization: Bearer <apiKey>`，
 ## 画布比例
 
 - 草稿 **1080×1920**：图片生成优先 9:16（非 Gemini `size: "1080x1920"`；
-  Gemini `aspect_ratio: "9:16"`）；视频传 `aspect_ratio: "9:16"`；数字人选竖向素材。
-- 草稿 **1920×1080**：优先 16:9（`size: "1920x1080"` / `aspect_ratio: "16:9"`）；
-  数字人选横屏素材。
+  Gemini `aspect_ratio: "9:16"`）；视频在豆包系传 `ratio: "9:16"`，
+  wan3.0 / happyhorse / Veo 传 `aspect_ratio: "9:16"`；数字人选竖向素材。
+- 草稿 **1920×1080**：优先 16:9（图片 `size: "1920x1080"` / `aspect_ratio: "16:9"`，
+  视频豆包 `ratio: "16:9"`）；数字人选横屏素材。
 - 用户明确指定尺寸/比例时以用户为准。
 
 ## 文案生成（大语言模型网关）
@@ -231,7 +232,7 @@ Base URL `https://api.jcaigc.cn/v1`，鉴权 `Authorization: Bearer <apiKey>`，
 
 Base URL `https://api.jcaigc.cn/v1`，鉴权 `Authorization: Bearer <apiKey>`。
 
-### ASR（默认 volc.bigasr.auc_turbo，0.00022 元/秒）
+### ASR（默认 fun-asr，0.00022 元/秒）
 
 `POST /v1/audio/transcriptions`，`multipart/form-data`：
 
@@ -239,7 +240,7 @@ Base URL `https://api.jcaigc.cn/v1`，鉴权 `Authorization: Bearer <apiKey>`。
 curl -X POST https://api.jcaigc.cn/v1/audio/transcriptions \
   -H "Authorization: Bearer <apiKey>" \
   -F "file=@./audio.mp3" \
-  -F "model=volc.bigasr.auc_turbo" \
+  -F "model=fun-asr" \
   -F "response_format=verbose_json"
 ```
 
