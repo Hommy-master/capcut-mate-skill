@@ -40,8 +40,9 @@ POST https://api.jcaigc.cn/v1/images/edits         # multipart，OpenAI SDK 兼�
 | 1920×1080 | **16:9** | `size: "1920x1080"`（或 1280x720） | `aspect_ratio: "16:9"`（或 `size: "1920x1080"`） |
 
 - 非 Gemini 模型用 `size` 控制输出尺寸；`aspect_ratio` 只对 Gemini 两条生效，**其它模型会忽略该字段**。
-- Gemini 两条可用 `aspect_ratio` 指定比例，也可以直接传 `size: "1K"` / `"2K"` / `"4K"`；
-  `size` 同时决定 1K/2K/4K 计费档位，宽高比会映射到上游最接近的比例。
+- Gemini 两条可用 `aspect_ratio` 指定比例；`gemini-3.1-flash-image` 还可以传 `size: "1K"` / `"2K"` / `"4K"`
+  决定计费档位；`gemini-3.1-flash-lite-image` **只支持 1K**，请传 1K 档尺寸（如 `1024x1024`、`864x1536`）。
+  宽高比会映射到上游最接近的比例。
 - 不要默认生成 1:1 再裁切；需要与草稿一致时直接按上表生成。
 
 ## 支持的模型
@@ -54,7 +55,7 @@ POST https://api.jcaigc.cn/v1/images/edits         # multipart，OpenAI SDK 兼�
 | `doubao-seedream-5-0-pro` | 豆包旗舰，文生图、多参考图生图与交互编辑合一，支持图层拆分 | 0.3 元/张 | 4 | 10 |
 | `qwen-image-3.0-pro` | 千问生图旗舰，出图质量最高 | 0.5 元/张 | 6 | 4 |
 | `wan2.7-image` | 万相文生图 | 0.5 元/张 | 4 | **不支持** |
-| `gemini-3.1-flash-lite-image` | Gemini 3.1 轻量文生图（Nano Banana 2 Lite），1K/2K/4K | 0.252 / 0.302 / 0.363 元/张 | 1 | 14 |
+| `gemini-3.1-flash-lite-image` | Gemini 3.1 轻量文生图（Nano Banana 2 Lite），**只支持 1K 输出** | **0.252 元/张** | 1 | 14 |
 | `gemini-3.1-flash-image` | Gemini 3.1 文生图（Nano Banana 2），1K/2K/4K | 0.5 / 0.75 / 1.12 元/张 | 1 | 14 |
 
 > 上表是网关价目表；**实际能用哪些模型取决于账号开通的通道**。可调用
@@ -71,7 +72,7 @@ POST https://api.jcaigc.cn/v1/images/edits         # multipart，OpenAI SDK 兼�
 |------|------|------|
 | `model` | 是 | 模型名，取值见上表；技能脚本未指定时补默认 `doubao-seedream-5-0-flash` |
 | `prompt` | 条件 | 提示词；缺省且没有参考图时返回 `400 缺少 prompt`，带参考图时可省略 |
-| `size` | 否 | 图片尺寸，写成 `1080x1920` / `1920x1080` / `1024x1024`，网关自动转成上游格式；Gemini 两条也接受 `1K` / `2K` / `4K` |
+| `size` | 否 | 图片尺寸，写成 `1080x1920` / `1920x1080` / `1024x1024`，网关自动转成上游格式；`gemini-3.1-flash-image` 也接受 `1K` / `2K` / `4K`，`gemini-3.1-flash-lite-image` 只支持 `1K` |
 | `n` | 否 | 生成张数，**按张数计费**；上限见模型表（千问 6、万相/豆包 4、Gemini 1） |
 | `negative_prompt` | 否 | 反向提示词；阿里与 Gemini 支持，豆包按上游能力透传 |
 | `image` | 否 | 参考图，用于在原图基础上改图。`/images/generations` 可传公网地址、`data:image/...;base64,...`，或 `{"url": ...}` / `{"base64": ...}` 对象；单张或数组。`/images/edits` 为 multipart 文件。支持参考图的模型见上表 |
@@ -188,16 +189,16 @@ Gemini 两条返回的是**临时访问地址，有效期 7 天**；需要长期
 ## 计费
 
 按张计费；默认模型 `doubao-seedream-5-0-flash` 为 **0.12 元/张**。
-多数模型一款一个单价，出图尺寸不参与计价；Gemini 两条按输出档位（1K / 2K / 4K）分档：
+多数模型一款一个单价，出图尺寸不参与计价；只有 `gemini-3.1-flash-image` 按输出档位（1K / 2K / 4K）分档：
 
 | 模型 | 1K | 2K | 4K |
 |------|----|----|----|
-| `gemini-3.1-flash-lite-image` | 0.252 元/张 | 0.302 元/张 | 0.363 元/张 |
 | `gemini-3.1-flash-image` | 0.5 元/张 | 0.75 元/张 | 1.12 元/张 |
 
+- `gemini-3.1-flash-lite-image` 只出 1K，统一 **0.252 元/张**，尺寸不参与计价。
 - 按 `n` 计费，生成 3 张就是 3 倍；Gemini 两条每次只生成 1 张。
-- Gemini 档位按 `size` 折算：1024×1024 为 1K、2048×2048 为 2K、4096×4096 为 4K；不传按 1K。
-  也可以直接传 `size: "1K"` / `"2K"` / `"4K"`。
+- `gemini-3.1-flash-image` 档位按 `size` 折算：1024×1024 为 1K、2048×2048 为 2K、4096×4096 为 4K；不传按 1K。
+  也可以直接传 `size: "1K"` / `"2K"` / `"4K"`。`gemini-3.1-flash-lite-image` 请传 1K 档尺寸（如 `1024x1024`、`864x1536`）。
 - 参考图不计费，仍按输出张数与档位计价。
 - 上游返回错误不计费。
 - 价目表是网关出厂价，**线上实际单价以控制台「模型与定价」为准**。
@@ -225,6 +226,7 @@ Gemini 两条返回的是**临时访问地址，有效期 7 天**；需要长期
 6. **参考图**：按模型表选择；`wan2.7-image` 不支持参考图。参考图可传公网 URL、
    `data:image/...;base64,...` 或 `{"url"}/{"base64"}` 对象。
 7. **临时链接**：Gemini 结果 URL 默认 7 天；长期使用请转存或改用 `response_format: "b64_json"`。
+   `gemini-3.1-flash-lite-image` 只支持 1K 输出，需要 2K/4K 请换 `gemini-3.1-flash-image`。
 8. **与草稿配合**：把返回的 `url` 传给 `add_images` 即可把生成图放进剪映草稿。
 
 ## 相关接口

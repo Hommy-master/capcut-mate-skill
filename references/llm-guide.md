@@ -17,7 +17,7 @@
 9. **字幕/时间线 ASR（autosubrt）是独立服务**：基地址 `https://autosubrt.jcaigc.cn`，路径前缀
    `/openapi/autosubrt/v1/`，按音频时长 0.00022 元/秒计费，需要 `apiKey`。`asr` / `asr_srt`
    返回**毫秒**，`asr_text_align` 返回**微秒**（可直接给 `add_captions`）。普通音频转文字走
-   规则 12 的语音网关（默认 `volc.bigasr.auc_turbo`）。
+   规则 12 的语音网关（默认 `fun-asr`）。
 10. **图像生成是独立网关**：基地址 `https://api.jcaigc.cn/v1`，JSON 走
     `POST /v1/images/generations`，OpenAI SDK 兼容的 multipart 图生图走 `POST /v1/images/edits`；
     鉴权用 `Authorization: Bearer <apiKey>`，按张计费（0.12–1.12 元/张），同步返回图片 URL
@@ -26,7 +26,7 @@
 11. **视频生成是同一独立网关**：`POST /v1/video/generations` 提交，`GET /v1/video/generations/{task_id}`
     轮询；按秒计费，默认 `doubao-seedance-2.0` + 480P（0.45 元/秒）。异步任务要及时轮询，
     30 分钟未取结果会 `expired` 且不退预扣费用。
-12. **语音网关也是同一独立网关**：ASR `POST /v1/audio/transcriptions` 默认 `volc.bigasr.auc_turbo`
+12. **语音网关也是同一独立网关**：ASR `POST /v1/audio/transcriptions` 默认 `fun-asr`
     （0.00022 元/秒）；TTS `POST /v1/audio/speech` 默认 `seed-tts-2.0`
     （2.8 元/万字符）；声音复刻 `POST /v1/audio/voices` 默认 `cosyvoice-v3.5-plus`（9.9 元/个）。
     音色与模型必须配套。
@@ -40,8 +40,8 @@
     `gemini-3.5-flash-lite`（输入 2.25、输出 18.75 元/百万 token）。调用前告知按 token 计费，
     完成后按 `usage` 结算；事实性内容提醒用户核实。
 16. **素材比例跟随草稿画布**：1080×1920 → 优先 9:16；1920×1080 → 优先 16:9；用户指定优先。
-    图片用 `size`（非 Gemini）或 `aspect_ratio`（Gemini），视频用 `aspect_ratio`，
-    数字人选择同方向的源图片/视频。
+    图片用 `size`（非 Gemini）或 `aspect_ratio`（Gemini）；视频在豆包系用 `ratio`，
+    wan3.0 / happyhorse / Veo 用 `aspect_ratio`；数字人选择同方向的源图片/视频。
 
 ## 默认工作流
 
@@ -101,10 +101,13 @@ flowchart LR
   "model": "doubao-seedance-2.0",
   "prompt": "镜头缓慢推进，雨后的城市街道，霓虹倒影",
   "resolution": "480P",
-  "aspect_ratio": "9:16",
+  "ratio": "9:16",
   "duration": 5
 }
 ```
+
+豆包 Seedance 只认 `ratio`，不支持 `negative_prompt`、`aspect_ratio`、`prompt_extend`
+（传了返回 400）；负向描述写进 `prompt`，宽高比用 `ratio`。
 
 提交后返回 `task_id`，再 `GET /v1/video/generations/{task_id}` 轮询，`succeeded` 后读
 `video_url` 或 `data[0].url`。按秒计费；`failed` 全额退还，30 分钟未取结果会 `expired`
@@ -114,8 +117,9 @@ flowchart LR
 
 网关基地址 `https://api.jcaigc.cn/v1`，按默认模型调用：
 
-- **ASR 默认 `volc.bigasr.auc_turbo`**（0.00022 元/秒）：`POST /v1/audio/transcriptions`，
+- **ASR 默认 `fun-asr`**（0.00022 元/秒）：`POST /v1/audio/transcriptions`，
   multipart 传 `file` 或 `file_url`；可选 `response_format=verbose_json` 拿分句时间线。
+  短音频可换 `qwen3-asr-flash`（只收文件，约 <7.5MB），公网音频求质量可换 `volc.seedasr.auc`。
 - **TTS 默认 `seed-tts-2.0` + `zh_female_vv_uranus_bigtts`**（2.8 元/万字符）：
   `POST /v1/audio/speech`，JSON 传 `model` / `input` / `voice`，返回音频二进制。
 - **声音复刻默认 `cosyvoice-v3.5-plus`**（9.9 元/个）：`POST /v1/audio/voices`，multipart 传

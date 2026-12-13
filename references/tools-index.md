@@ -109,7 +109,7 @@
 **按张计费**，同步返回图片 URL 或 `b64_json`。**默认模型 `doubao-seedream-5-0-flash`（0.12 元/张）**；
 网关要求显式传 `model`，技能脚本未指定时补默认。用户未指定时用它，调用前告知计费并可换其它模型。
 **比例跟随草稿**：1080×1920 → 9:16（非 Gemini `size`，Gemini `aspect_ratio`）；
-1920×1080 → 16:9；用户指定优先。
+1920×1080 → 16:9；用户指定优先。`gemini-3.1-flash-lite-image` 只支持 1K 输出（0.252 元/张）。
 
 | 需求 | 接口 | 方法 | 参考 |
 |---|---|---|---|
@@ -128,7 +128,8 @@
 视频生成走同一网关：基地址 `https://api.jcaigc.cn/v1`，鉴权用 `Authorization: Bearer <apiKey>`，
 **按秒计费**，异步提交后轮询。**默认 `doubao-seedance-2.0` + `480P`（0.45 元/秒）**；
 用户未指定时用它，调用前告知计费与时长，并可换其它模型/分辨率。**比例跟随草稿**：
-1080×1920 → `aspect_ratio: "9:16"`；1920×1080 → `"16:9"`；用户指定优先。
+1080×1920 → `9:16`；1920×1080 → `16:9`；豆包用 `ratio`，wan3.0 / happyhorse / Veo 用
+`aspect_ratio`。豆包不支持 `negative_prompt` / `aspect_ratio` / `prompt_extend`（传了返回 400）。
 
 | 需求 | 接口 | 方法 | 参考 |
 |---|---|---|---|
@@ -176,12 +177,12 @@
 
 语音识别、语音合成与声音复刻走独立网关：基地址 `https://api.jcaigc.cn/v1`，
 鉴权用 `Authorization: Bearer <apiKey>`。**默认模型**：
-ASR `volc.bigasr.auc_turbo`（0.00022 元/秒）、TTS `seed-tts-2.0`（2.8 元/万字符）、
+ASR `fun-asr`（0.00022 元/秒）、TTS `seed-tts-2.0`（2.8 元/万字符）、
 声音复刻 `cosyvoice-v3.5-plus`（9.9 元/个）；用户可换其它模型。
 
 | 需求 | 接口 | 方法 | 参考 |
 |---|---|---|---|
-| 语音转写（默认 `volc.bigasr.auc_turbo`） | `POST /v1/audio/transcriptions` | POST multipart | [voice-transcribe.md](voice-transcribe.md) |
+| 语音转写（默认 `fun-asr`） | `POST /v1/audio/transcriptions` | POST multipart | [voice-transcribe.md](voice-transcribe.md) |
 | 语音合成（默认 `seed-tts-2.0`） | `POST /v1/audio/speech` | POST JSON | [voice-tts.md](voice-tts.md) |
 | 创建复刻音色（默认 `cosyvoice-v3.5-plus`） | `POST /v1/audio/voices` | POST multipart | [voice-clone.md](voice-clone.md) |
 | 列出/查询/删除复刻音色 | `GET/DELETE /v1/audio/voices[/{voice_id}]` | GET/DELETE | [voice-clone.md](voice-clone.md) |
@@ -194,7 +195,7 @@ ASR `volc.bigasr.auc_turbo`（0.00022 元/秒）、TTS `seed-tts-2.0`（2.8 元/
 
 autosubrt ASR 是**独立服务**：基地址 `https://autosubrt.jcaigc.cn`，路径前缀 `/openapi/autosubrt/v1/`，
 按音频时长 **0.00022 元/秒** 计费，识别成功后才扣费，需要 `apiKey`。适合 SRT 字幕、逐字时间线
-与文本对齐；普通「音频转文字」用上面的语音网关（默认 `volc.bigasr.auc_turbo`）。
+与文本对齐；普通「音频转文字」用上面的语音网关（默认 `fun-asr`）。
 
 | 需求 | 接口 | 方法 | 参考 |
 |---|---|---|---|

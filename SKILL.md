@@ -4,7 +4,7 @@ description: 当用户希望创建或编辑剪映草稿，编排图片、视频�
 description_zh: 当用户希望创建或编辑剪映草稿，编排图片、视频、字幕、音频、贴纸、特效、滤镜、蒙版、美颜、美型、美妆、美体或关键帧，用 AI 生成配图/封面、视频片段、配音、音乐或数字人视频，生成口播文案/短视频脚本，上传本地素材到对象存储，把音频转成文案/SRT 字幕或对齐字幕时间线，做声音复刻，剪辑完成后默认下载剪映草稿到本机剪映草稿箱（含素材本地化与激活剪映发现），或需要异步导出成片时使用。本技能完全开源免费，基于开源项目 CapCut Mate 构建。触发词：剪映、剪映草稿、剪映小助手、CapCut Mate、create_draft、upload_file、gen_video、文生图、AI生图、图片生成、生成配图、生成封面、文生视频、图生视频、AI生成视频、生成视频片段、数字人、对口型、图片说话、口播视频、文案、口播文案、短视频脚本、AI写文案、音乐生成、AI作曲、生成BGM、生成背景音乐、语音合成、TTS、配音、声音复刻、音色、语音识别、ASR、语音转字幕、字幕对齐、下载剪映草稿、剪映草稿下载、草稿安装、草稿箱、上传素材、美颜、自动生成剪映视频、批量做视频、开源免费。
 description_en: "An open-source, free CapCut/Jianying draft automation assistant built on the CapCut Mate open-source project — write video scripts and voiceover copy with an LLM, generate images, short video clips, voiceovers, music and digital-human talking videos with AI models via the gateway, clone voices, upload local media, arrange images, videos, captions, audio, stickers, effects, filters, masks, beauty (face/shape/makeup/body) and keyframes, transcribe audio to text/SRT or align captions via the separate ASR services, export the final video asynchronously, and download/install editable drafts into the local Jianying draft folder, including remote-media localization and draft discovery activation. Repository: https://github.com/Hommy-master/capcut-mate"
 slug: jianchuang-jianying-assistant
-version: 2.17.0
+version: 2.18.0
 displayName: 开源剪映小助手
 display_name: 开源剪映小助手
 display_name_en: Jianying Assistant
@@ -53,7 +53,7 @@ disable: false
   - **图像生成是独立网关**（`api.jcaigc.cn`）：按张计费，0.12–1.12 元/张，需要 `apiKey`。
   - **视频生成是独立网关**（`api.jcaigc.cn`）：默认 `doubao-seedance-2.0` + `480P`，0.45 元/秒；
     其它文生/图生视频模型与分辨率 0.22–5 元/秒，需要 `apiKey`。
-  - **语音网关**（`api.jcaigc.cn`）：ASR 默认 `volc.bigasr.auc_turbo` 0.00022 元/秒；
+  - **语音网关**（`api.jcaigc.cn`）：ASR 默认 `fun-asr` 0.00022 元/秒；
     TTS 默认 `seed-tts-2.0` 2.8 元/万字符；声音复刻默认 `cosyvoice-v3.5-plus` 9.9 元/个。
   - **音乐生成是独立网关**（`api.jcaigc.cn`）：默认 `minimax-music-2.0`，0.25 元/次。
   - **数字人复用视频网关**（`api.jcaigc.cn`）：视频对口型 `videoretalk` 0.08 元/秒；
@@ -87,7 +87,7 @@ disable: false
 10. **字幕/时间线 ASR 是独立服务（autosubrt）**：基地址 `https://autosubrt.jcaigc.cn`，路径前缀
     `/openapi/autosubrt/v1/`，按音频时长 0.00022 元/秒计费，需要 `apiKey`。
     需要 SRT 字幕、逐字时间线或文本对齐时用它；普通「音频转文字」走规则 13 的语音网关
-    （默认 `volc.bigasr.auc_turbo`）。不要把 ASR 接口拼到剪映小助手的基地址上。
+    （默认 `fun-asr`）。不要把 ASR 接口拼到剪映小助手的基地址上。
 11. **图像生成是独立网关**：基地址 `https://api.jcaigc.cn/v1`，JSON 走
     `POST /v1/images/generations`，OpenAI SDK 兼容的 multipart 图生图走 `POST /v1/images/edits`；
     鉴权用 `Authorization: Bearer <apiKey>`，**按张计费**。
@@ -102,8 +102,10 @@ disable: false
     **默认 `doubao-seedance-2.0` + `480P`（0.45 元/秒）**；用户未指定时用它，调用前必须告知
     模型、分辨率、时长与预计费用，并说明可以换其它模型/分辨率。按秒计费；异步任务要及时轮询，
     30 分钟未取结果会 `expired` 且不退预扣费用。
+    豆包 Seedance 只接受固定字段：**不支持 `negative_prompt`、`aspect_ratio`、`prompt_extend`**
+    （传了返回 400），负向描述写进 `prompt`，宽高比用 `ratio`；技能脚本会自动改写这两项。
 13. **语音网关也是同一独立网关**（`https://api.jcaigc.cn/v1`）：
-    - 语音识别 `POST /v1/audio/transcriptions`，**默认 `volc.bigasr.auc_turbo`（0.00022 元/秒）**；
+    - 语音识别 `POST /v1/audio/transcriptions`，**默认 `fun-asr`（0.00022 元/秒）**；
     - 语音合成 `POST /v1/audio/speech`，**默认 `seed-tts-2.0` + `zh_female_vv_uranus_bigtts`**
       （2.8 元/万字符）；
     - 声音复刻 `POST /v1/audio/voices`，**默认 `cosyvoice-v3.5-plus`（9.9 元/个）**。
@@ -124,8 +126,10 @@ disable: false
     主要用于生成视频文案/口播文案；事实性内容要提醒用户核实。
 17. **素材比例跟随草稿画布**：草稿为 **1080×1920** 时，图片/视频/数字人素材优先按 **9:16** 生成或选用；
     草稿为 **1920×1080** 时优先 **16:9**。用户明确指定尺寸/比例时以用户要求为准。
-    - 图片：非 Gemini 用 `size`（`1080x1920` / `1920x1080`）；Gemini 用 `aspect_ratio`（`9:16` / `16:9`）。
-    - 视频：用 `aspect_ratio`（`9:16` / `16:9`）。
+    - 图片：非 Gemini 用 `size`（`1080x1920` / `1920x1080`）；Gemini 用 `aspect_ratio`（`9:16` / `16:9`），
+      `gemini-3.1-flash-lite-image` 只支持 1K 输出，2K/4K 改用 `gemini-3.1-flash-image`。
+    - 视频：豆包 Seedance 只认 `ratio`（技能脚本会自动把 `aspect_ratio` 改写成 `ratio`）；
+      wan3.0-video、happyhorse-1.1 与 Veo 用 `aspect_ratio`（Veo 只支持 9:16 / 16:9）。
     - 数字人：选择与画布同方向的竖向/横向源图片或源视频。
 18. **字幕默认样式**：普通字幕 **8 号字、字体「金陵体」、黑字 `#000000`、白边 `#ffffff`、
     `has_shadow: true`、每行 ≤15 字**；标题/花字 **16 号字、每行 ≤8 字**。
@@ -150,7 +154,7 @@ disable: false
 - “把这段文案配成语音，放进草稿当旁白。”（默认 `seed-tts-2.0` + Vivi，会提示按字符收费；
   也可以换其它模型/音色）
 - “用我的声音做一个专属音色。”（默认 `cosyvoice-v3.5-plus`，会提示 9.9 元/个）
-- “把这段录音转成文字。”（走网关 ASR，默认 `volc.bigasr.auc_turbo`，按音频时长收费）
+- “把这段录音转成文字。”（走网关 ASR，默认 `fun-asr`，按音频时长收费）
 - “把我本地这个 demo.mp4 传上去用到草稿里。”（走 `upload_file`，会提示上传收费）
 - “把这段录音转成字幕并加到草稿里。”（需要 SRT/时间线时走 autosubrt，会提示按音频时长收费）
 - “把这个草稿导出成 MP4。”（会提示导出收费）
@@ -170,7 +174,7 @@ disable: false
 （可选）数字人 —— 视频对口型 / 图片说话（复用视频网关，按秒收费）
 （可选）音乐生成 —— 生成 BGM/歌曲（独立网关，按次收费，异步轮询）
 （可选）语音合成 / 声音复刻 —— 生成配音或专属音色（独立网关，按字符/个收费）
-（可选）语音识别（网关）—— 音频转文字（默认 volc.bigasr.auc_turbo）
+（可选）语音识别（网关）—— 音频转文字（默认 fun-asr）
 （可选）ASR（autosubrt）—— 音频转 SRT/时间线（独立服务，收费）
 （可选）upload_file —— 本地素材先换成公网 URL（收费）
    → create_draft
@@ -242,7 +246,8 @@ disable: false
 技能脚本未指定时补默认。调用前必须告诉用户默认模型、单价、`n` 张预计费用，并说明可以换其它模型。
 
 **按草稿画布选比例**：1080×1920 → 优先 9:16（非 Gemini 用 `size: "1080x1920"`；
-Gemini 用 `aspect_ratio: "9:16"`，也可 `size: "1K"/"2K"/"4K"`）；1920×1080 → 优先 16:9
+Gemini 用 `aspect_ratio: "9:16"`，也可 `size: "1K"/"2K"/"4K"`，但
+`gemini-3.1-flash-lite-image` 只支持 1K）；1920×1080 → 优先 16:9
 （`size: "1920x1080"` / `aspect_ratio: "16:9"`）。其它模型会忽略 `aspect_ratio`。用户指定尺寸/比例时以用户为准。
 
 | 模型 | 单价 | 单次 `n` | 参考图 | 说明 |
@@ -253,7 +258,7 @@ Gemini 用 `aspect_ratio: "9:16"`，也可 `size: "1K"/"2K"/"4K"`）；1920×108
 | `doubao-seedream-5-0-pro` | 0.3 元/张 | 4 | 10 | 豆包旗舰，质量优先 |
 | `qwen-image-3.0-pro` | 0.5 元/张 | 6 | 4 | 千问旗舰，质量最高 |
 | `wan2.7-image` | 0.5 元/张 | 4 | 不支持 | 万相标准版 |
-| `gemini-3.1-flash-lite-image` | 0.252 / 0.302 / 0.363 元/张 | 1 | 14 | 1K / 2K / 4K |
+| `gemini-3.1-flash-lite-image` | 0.252 元/张 | 1 | 14 | 只支持 1K |
 | `gemini-3.1-flash-image` | 0.5 / 0.75 / 1.12 元/张 | 1 | 14 | 1K / 2K / 4K |
 
 `n` 张按 `单价 × n` 计费；超出上表的张数或参考图上限会返回 400。参数与完整说明见参考文件。
@@ -271,8 +276,9 @@ Gemini 用 `aspect_ratio: "9:16"`，也可 `size: "1K"/"2K"/"4K"`）；1920×108
 **默认：`doubao-seedance-2.0` + `480P`（0.45 元/秒）**。用户未指定时用它；
 调用前必须告诉用户模型、分辨率、时长与预计费用，并说明可以换其它模型/分辨率。
 
-**按草稿画布选宽高比**：1080×1920 草稿传 `aspect_ratio: "9:16"`；1920×1080 传
-`aspect_ratio: "16:9"`。用户指定比例时以用户为准；Veo 只支持这两个比例。
+**按草稿画布选宽高比**：1080×1920 草稿传 `ratio: "9:16"`（豆包）或 `aspect_ratio: "9:16"`
+（wan3.0 / happyhorse / Veo）；1920×1080 同理传 16:9。用户指定比例时以用户为准；
+Veo 只支持这两个比例。技能脚本会对豆包自动把 `aspect_ratio` 改写成 `ratio`。
 
 | 模型 | 可用分辨率 | 单价（元/秒） |
 |---|---|---|
@@ -287,7 +293,10 @@ Gemini 用 `aspect_ratio: "9:16"`，也可 `size: "1K"/"2K"/"4K"`）；1920×108
 | `veo-3.1-lite` | 720P / 1080P / 2K / 4K | 无声 0.225 / 0.375 / 0.6 / 0.75；有声 0.375 / 0.6 / 0.9 / 1.125 |
 
 未指定 `duration` 时按 5 秒估算（Veo 按 8 秒），实际按任务真实时长结算；
-Veo 只接受 4 / 6 / 8 秒，且只支持 `16:9` / `9:16`。完整参数与规则见参考文件。
+Veo 只接受 4 / 6 / 8 秒，且只支持 `16:9` / `9:16`。
+豆包 Seedance 不支持 `negative_prompt` / `aspect_ratio` / `prompt_extend`（传了返回 400）：
+负向描述写进 `prompt`，宽高比用 `ratio`；`wan3.0-video`、`happyhorse-1.1` 与 Veo 支持 `negative_prompt`。
+完整参数与规则见参考文件。
 
 ### 文案生成（大语言模型网关）
 
@@ -345,7 +354,7 @@ Veo 只接受 4 / 6 / 8 秒，且只支持 `16:9` / `9:16`。完整参数与规�
 | 模型 | 单价 | 说明 |
 |---|---|---|
 | `minimax-music-2.0` | **0.25 元/次（默认）** | 成本更低的一档 |
-| `minimax-music-3.0` | **1 元/次** | 更新的编曲与演唱效果，支持 `sample_rate` / `bitrate` |
+| `minimax-music-3.0` | **1 元/次** | 更新的编曲与演唱效果，支持 `sample_rate`（16000/24000/32000/44100，缺省 44100）与 `bitrate`（32000/64000/128000/256000，缺省 256000） |
 
 一次任务生成一首完整的歌，音频时长与歌词长度不影响价格；失败全额退还，
 30 分钟未取结果会 `expired` 且不退预扣费用。结果音频地址默认 7 天有效。
@@ -353,7 +362,7 @@ Veo 只接受 4 / 6 / 8 秒，且只支持 `16:9` / `9:16`。完整参数与规�
 ### 语音（独立网关）
 
 基地址 `https://api.jcaigc.cn/v1`，鉴权 `Authorization: Bearer <apiKey>`。**默认**：
-ASR `volc.bigasr.auc_turbo`（0.00022 元/秒）；TTS `seed-tts-2.0` + `zh_female_vv_uranus_bigtts`
+ASR `fun-asr`（0.00022 元/秒）；TTS `seed-tts-2.0` + `zh_female_vv_uranus_bigtts`
 （2.8 元/万字符）；声音复刻 `cosyvoice-v3.5-plus`（9.9 元/个）。调用前告知模型、费用，
 并说明可以换其它模型/音色。
 
@@ -368,8 +377,8 @@ ASR `volc.bigasr.auc_turbo`（0.00022 元/秒）；TTS `seed-tts-2.0` + `zh_fema
 
 | 模型 | 单价 | 音频输入 |
 |---|---|---|
-| `volc.bigasr.auc_turbo` | **0.00022 元/秒（默认）** | 文件或公网地址，≤100MB / ≤2 小时 |
-| `qwen3-asr-flash` / `fun-asr` | 0.00022 元/秒 | 只能上传文件，约 <7.5MB |
+| `fun-asr` | **0.00022 元/秒（默认）** | 文件或公网地址；原生录音文件识别，适合长音频 |
+| `qwen3-asr-flash` | 0.00022 元/秒 | 只能上传文件，响应最快，短音频约 <7.5MB |
 | `volc.seedasr.auc` | 0.00025 元/秒 | 只能公网地址，效果最好，最多等 10 分钟 |
 
 **TTS 可选模型**（音色必须配套）：
@@ -390,7 +399,7 @@ ASR `volc.bigasr.auc_turbo`（0.00022 元/秒）；TTS `seed-tts-2.0` + `zh_fema
 
 基地址 `https://autosubrt.jcaigc.cn/openapi/autosubrt/v1`，按音频时长 **0.00022 元/秒** 计费，
 需要 `apiKey`；与剪映小助手共用充值余额。需要 **SRT 字幕、逐字时间线或文本对齐**时用本服务；
-普通“音频转文字”优先用上面的语音网关（默认 `volc.bigasr.auc_turbo`）。
+普通“音频转文字”优先用上面的语音网关（默认 `fun-asr`）。
 
 | 接口 | 说明 | 参考 |
 |---|---|---|
@@ -467,8 +476,8 @@ ASR `volc.bigasr.auc_turbo`（0.00022 元/秒）；TTS `seed-tts-2.0` + `zh_fema
 
 - 用户没有说明时长、字幕映射或画面适配方式时，先补充确认；不要自行循环短音频或猜测裁切方式。
 - 生成或选用素材前先看草稿画布：**1080×1920 → 9:16；1920×1080 → 16:9**，用户有特殊说明除外。
-  图片用 `size`（非 Gemini）或 `aspect_ratio`（Gemini）；视频用 `aspect_ratio`；
-  数字人选择同方向的源图片/视频。不要默认先生成 1:1 再裁切。
+  图片用 `size`（非 Gemini）或 `aspect_ratio`（Gemini）；视频用 `ratio`（豆包）或
+  `aspect_ratio`（wan3.0 / happyhorse / Veo）；数字人选择同方向的源图片/视频。不要默认先生成 1:1 再裁切。
 - 多素材任务先构造好完整的 JSON 字符串再调用，避免多次试错。
 - 需要配图/封面且用户没有现成素材时，用图像生成网关，**默认模型 `doubao-seedream-5-0-flash`**
   （0.12 元/张）。用户没有指定模型时不要擅自换成更贵的模型；调用前必须告知默认模型、单价、
@@ -478,7 +487,8 @@ ASR `volc.bigasr.auc_turbo`（0.00022 元/秒）；TTS `seed-tts-2.0` + `zh_fema
   千问两条与 `wan2.7-image-pro` 最多 4 张，Gemini 两条最多 14 张但每次只能生成 1 张。
   注意 `wan2.7-image-pro` 反而比 `wan2.7-image` 便宜（0.2 vs 0.5 元/张）。
 - 图像生成**按张计费**，`n` 张就是 `单价 × n`；单次上限千问 6、万相/豆包 4、Gemini 1，
-  超出会返回 400，需拆成多次请求。Gemini 按 1K/2K/4K 档位计价。
+  超出会返回 400，需拆成多次请求。`gemini-3.1-flash-image` 按 1K/2K/4K 档位计价，
+  `gemini-3.1-flash-lite-image` 只支持 1K（0.252 元/张）。
   调用前先向用户说明计费标准并确认预算与 `n`。
 - 需要视频片段且用户没有现成素材时，用视频生成网关，**默认 `doubao-seedance-2.0` + `480P`**
   （0.45 元/秒）。用户没有指定模型/分辨率时不要擅自改用更贵的档位；调用前必须告知模型、
@@ -494,7 +504,8 @@ ASR `volc.bigasr.auc_turbo`（0.00022 元/秒）；TTS `seed-tts-2.0` + `zh_fema
   用户未指定时不要擅自换成更贵的模型；调用前告知模型、单次价格与任务数量，并说明可以换
   `minimax-music-3.0`（1 元/次）。一次任务一首歌，按次计费；失败全额退还，`expired` 不退。
 - 音乐生成需要风格提示词 `prompt`；歌词 `lyrics` 可选（可用 `[Verse]` / `[Chorus]` 分段）。
-  `minimax-music-3.0` 才支持 `sample_rate` / `bitrate`；结果音频地址默认 7 天有效。
+  `minimax-music-3.0` 才支持 `sample_rate`（16000/24000/32000/44100，缺省 44100）与
+  `bitrate`（32000/64000/128000/256000，缺省 256000）；结果音频地址默认 7 天有效。
   拿到 `audio_url` 后可直接作为 `add_audios` 的 `audio_url`。
 - 需要写视频文案/口播文案时，用大语言模型网关，**只用 `gemini-3.5-flash-lite`**。
   先确认主题、目标受众、语气、目标时长（默认 30 秒）与发布平台；调用前告知按 token 计费
@@ -511,9 +522,9 @@ ASR `volc.bigasr.auc_turbo`（0.00022 元/秒）；TTS `seed-tts-2.0` + `zh_fema
 - 添加贴纸时先用 `search_sticker`，并验证标题确实匹配；搜索结果非空不代表匹配成功。
 - 滤镜的 `filter_title` 必须与剪映滤镜展示名一致，未匹配到时添加会失败；可先用 `get_filters`
   查询合法名称。特效同理，可先用 `get_effects` 查询合法的 `effect_title`。
-- 音频转文字默认走语音网关：`volc.bigasr.auc_turbo`（0.00022 元/秒，文件或公网地址均可）。
-  用户可换 `volc.seedasr.auc`（0.00025 元/秒，效果更好，只收公网地址）或
-  `qwen3-asr-flash` / `fun-asr`（0.00022 元/秒，只收文件且约 <7.5MB）；调用前告知模型与费用。
+- 音频转文字默认走语音网关：`fun-asr`（0.00022 元/秒，文件或公网地址均可，适合长音频）。
+  用户可换 `qwen3-asr-flash`（0.00022 元/秒，只收文件，短音频约 <7.5MB）或
+  `volc.seedasr.auc`（0.00025 元/秒，效果更好，只收公网地址）；调用前告知模型与费用。
 - 需要 SRT 字幕、逐字时间线或文本对齐时，用 autosubrt：已有人工校对文案用 `asr_text_align`
   （返回微秒，可直接作为 `add_captions` 的 `start`/`end`）；没有文案用 `asr_srt`（SRT）或
   `asr`（分句 + 毫秒时间线）。注意 `asr` 是毫秒，`asr_text_align` 是微秒，相差 1000 倍。
@@ -630,7 +641,7 @@ node scripts/generate-image.mjs --api-key <uuid> --models
 语音（网关）用独立脚本：
 
 ```bash
-# 语音识别：默认 volc.bigasr.auc_turbo
+# 语音识别：默认 fun-asr（收本地文件或公网地址）
 node scripts/transcribe-audio.mjs --api-key <uuid> --file ./audio.mp3
 node scripts/transcribe-audio.mjs --api-key <uuid> --file-url https://example.com/a.mp3 --model volc.seedasr.auc --response-format verbose_json
 

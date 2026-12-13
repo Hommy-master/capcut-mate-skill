@@ -23,6 +23,10 @@ const MODEL_PRICES = {
   "minimax-music-3.0": 1,
 };
 
+/** minimax-music-3.0 的采样率与码率可选值（缺省 44100 / 256000）。 */
+const SAMPLE_RATES = [16000, 24000, 32000, 44100];
+const BITRATES = [32000, 64000, 128000, 256000];
+
 export const BASE_URL = DEFAULT_BASE_URL;
 
 function usage() {
@@ -35,7 +39,9 @@ function usage() {
     "  node scripts/generate-music.mjs --api-key <uuid> --model minimax-music-3.0 --prompt '...'",
     "",
     `默认模型：${DEFAULT_MODEL}（0.25 元/次）。`,
-    "可选 minimax-music-3.0（1 元/次，支持 sample_rate / bitrate）。",
+    "可选 minimax-music-3.0（1 元/次，支持 sample_rate / bitrate）：",
+    "  --sample-rate  16000 / 24000 / 32000 / 44100（默认 44100）",
+    "  --bitrate      32000 / 64000 / 128000 / 256000（默认 256000）",
     "一次任务生成一首完整的歌；失败全额退还，expired 不退预扣费用。",
     "",
     "apiKey 也可放在环境变量 JCAIGC_API_KEY。",
@@ -256,6 +262,16 @@ async function main() {
     (payload.sample_rate != null || payload.bitrate != null)
   ) {
     throw new Error("sample_rate / bitrate 仅 minimax-music-3.0 支持");
+  }
+  if (payload.sample_rate != null && !SAMPLE_RATES.includes(payload.sample_rate)) {
+    throw new Error(
+      `sample_rate 只能是 ${SAMPLE_RATES.join(" / ")}（缺省 44100）；收到 ${payload.sample_rate}`,
+    );
+  }
+  if (payload.bitrate != null && !BITRATES.includes(payload.bitrate)) {
+    throw new Error(
+      `bitrate 只能是 ${BITRATES.join(" / ")}（缺省 256000）；收到 ${payload.bitrate}`,
+    );
   }
   if (!payload.prompt) {
     throw new Error("缺少风格提示词：请提供 --prompt 或 --data 中的 prompt");
